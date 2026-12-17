@@ -7,7 +7,241 @@ on:
     - reopened
     - edited
     - closed
+    - labeled
+    - unlabeled
 jobs:
+  label:
+    name: Label
+    runs-on: ubuntu-latest
+    if: ${{ github.event.pull_request.head.repo.full_name == github.repository }}
+    steps:
+    - name: Apply Label
+      uses: actions/github-script@v8
+      with:
+        github-token: ${{ secrets.GITHUB_TOKEN }}
+        script: >-
+          const prefixes = [
+            'INFRA:',
+            'MINOR INFRA:',
+            'MEDIUM INFRA:',
+            'MAJOR INFRA:',
+            'PROVISIONS:',
+            'RELEASES:',
+            'DATA:',
+            'MINOR DATA:',
+            'MEDIUM DATA:',
+            'MAJOR DATA:',
+            'BROKERS:',
+            'MINOR BROKERS:',
+            'MEDIUM BROKERS:',
+            'MAJOR BROKERS:',
+            'FOUNDATIONS:',
+            'MINOR FOUNDATIONS:',
+            'MEDIUM FOUNDATIONS:',
+            'MAJOR FOUNDATIONS:',
+            'PROCESSINGS:',
+            'MINOR PROCESSINGS:',
+            'MEDIUM PROCESSINGS:',
+            'MAJOR PROCESSINGS:',
+            'ORCHESTRATIONS:',
+            'MINOR ORCHESTRATIONS:',
+            'MEDIUM ORCHESTRATIONS:',
+            'MAJOR ORCHESTRATIONS:',
+            'COORDINATIONS:',
+            'MINOR COORDINATIONS:',
+            'MEDIUM COORDINATIONS:',
+            'MAJOR COORDINATIONS:',
+            'MANAGEMENTS:',
+            'MINOR MANAGEMENTS:',
+            'MEDIUM MANAGEMENTS:',
+            'MAJOR MANAGEMENTS:',
+            'AGGREGATIONS:',
+            'MINOR AGGREGATIONS:',
+            'MEDIUM AGGREGATIONS:',
+            'MAJOR AGGREGATIONS:',
+            'CONTROLLERS:',
+            'MINOR CONTROLLERS:',
+            'MEDIUM CONTROLLERS:',
+            'MAJOR CONTROLLERS:',
+            'CLIENTS:',
+            'MINOR CLIENTS:',
+            'MEDIUM CLIENTS:',
+            'MAJOR CLIENTS:',
+            'EXPOSERS:',
+            'MINOR EXPOSERS:',
+            'MEDIUM EXPOSERS:',
+            'MAJOR EXPOSERS:',
+            'PROVIDERS:',
+            'BASE:',
+            'MINOR BASE:',
+            'MEDIUM BASE:',
+            'MAJOR BASE:',
+            'COMPONENTS:',
+            'MINOR COMPONENTS:',
+            'MEDIUM COMPONENTS:',
+            'MAJOR COMPONENTS:',
+            'VIEWS:',
+            'MINOR VIEWS:',
+            'MEDIUM VIEWS:',
+            'MAJOR VIEWS:',
+            'PAGES:',
+            'MINOR PAGES:',
+            'MEDIUM PAGES:',
+            'MAJOR PAGES:',
+            'ACCEPTANCE:',
+            'MINOR ACCEPTANCE:',
+            'MEDIUM ACCEPTANCE:',
+            'MAJOR ACCEPTANCE:',
+            'INTEGRATIONS:',
+            'MINOR INTEGRATIONS:',
+            'MEDIUM INTEGRATIONS:',
+            'MAJOR INTEGRATIONS:',
+            'CODE RUB:',
+            'MINOR CODE RUB:',
+            'MEDIUM CODE RUB:',
+            'MAJOR CODE RUB:',
+            'MINOR FIX:',
+            'MEDIUM FIX:',
+            'MAJOR FIX:',
+            'DOCUMENTATION:',
+            'CONFIG:',
+            'STANDARD:',
+            'DESIGN:',
+            'MINOR DESIGN:',
+            'MEDIUM DESIGN:',
+            'MAJOR DESIGN:',
+            'BUSINESS:',
+            'MIGRATIONS:',
+            'PLANNING:',
+            'MINOR PLANNING:',
+            'MAJOR PLANNING:',
+            'MENTORSHIP:',
+            'MINOR MENTORSHIP:',
+            'MAJOR MENTORSHIP:',
+            'DISCUSSION:',
+            'MINOR DISCUSSION:',
+            'MAJOR DISCUSSION:',
+            'IMPORTS:',
+            'REVIEWS:',
+            'STATUS:'
+          ];
+
+
+          const pullRequest = context.payload.pull_request;
+
+
+          if (!pullRequest) {
+            console.log('No pull request context available.');
+            return;
+          }
+
+
+          const title = context.payload.pull_request.title;
+
+          const existingLabels = context.payload.pull_request.labels.map(label => label.name);
+
+
+          for (const prefix of prefixes) {
+            if (title.startsWith(prefix)) {
+              const label = prefix.slice(0, -1);
+              if (!existingLabels.includes(label)) {
+                console.log(`Applying label: ${label}`);
+                await github.rest.issues.addLabels({
+                  owner: context.repo.owner,
+                  repo: context.repo.repo,
+                  issue_number: context.payload.pull_request.number,
+                  labels: [label]
+                });
+              }
+              break;
+            }
+          }
+    permissions:
+      contents: read
+      issues: write
+      pull-requests: write
+  checkReleaseRequirements:
+    name: Check Release Requirements
+    runs-on: ubuntu-latest
+    needs:
+    - label
+    if: ${{ !cancelled() && startsWith(github.event.pull_request.title, 'RELEASES:') }}
+    steps:
+    - name: Check Release Title And Labels
+      uses: actions/github-script@v8
+      with:
+        github-token: ${{ secrets.GITHUB_TOKEN }}
+        script: >-
+          const pullRequest = context.payload.pull_request;
+
+
+          if (!pullRequest) {
+            console.log('No pull request context available.');
+            return;
+          }
+
+
+          const releasePrefix = 'RELEASES:';
+
+          const title = pullRequest.title;
+
+
+          if (!title.startsWith(releasePrefix)) {
+            console.log(`PR title does not start with '${releasePrefix}'. Skipping release checks.`);
+            return;
+          }
+
+
+          const errors = [];
+
+          const releaseTitlePattern = /^RELEASES:\s{1,2}v\d+\.\d+\.\d+(\.\d+)?$/;
+
+
+          if (!releaseTitlePattern.test(title)) {
+            errors.push(
+              `PR title '${title}' is invalid. '${releasePrefix}' must be followed by 1 or 2 ` +
+              `whitespaces and then only a version in the format vX.Y.Z or vX.Y.Z.W ` +
+              `(e.g. 'RELEASES: v1.2.3' or 'RELEASES: v1.2.4.5'). No other text is allowed.`);
+          }
+
+
+          const labels = await github.paginate(github.rest.issues.listLabelsOnIssue, {
+            owner: context.repo.owner,
+            repo: context.repo.repo,
+            issue_number: pullRequest.number,
+            per_page: 100
+          });
+
+
+          const labelNames = labels.map(label => label.name);
+
+          console.log(`PR labels: ${labelNames.join(', ') || '(none)'}`);
+
+
+          if (!labelNames.includes('RELEASES')) {
+            errors.push(`A '${releasePrefix}' PR must be labelled with 'RELEASES'.`);
+          }
+
+
+          if (!labelNames.includes('PROVISION') && !labelNames.includes('CODE')) {
+            errors.push(
+              `A '${releasePrefix}' PR must be labelled with at least one of ` +
+              `'PROVISION' or 'CODE' (both may be applied).`);
+          }
+
+
+          if (errors.length > 0) {
+            errors.forEach(error => core.error(error));
+            core.setFailed('PR does not meet the release requirements.');
+            return;
+          }
+
+
+          console.log('PR meets the release requirements.');
+    permissions:
+      contents: read
+      issues: read
+      pull-requests: read
   require_issue_or_task:
     runs-on: ubuntu-latest
     steps:
