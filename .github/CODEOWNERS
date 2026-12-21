@@ -1,0 +1,8 @@
+# Infrastructure is owned by the infrastructure team and the development team admins. The files that hold the
+# app's settings and its deploy are co-owned with the development team, so either team can review a change to them.
+# The last matching pattern wins.
+/infrastructure/                    @NHSISL/digitalinfrastructureteam @NHSISL/DigitalDevelopmentTeamAdmins
+/infrastructure/compute/env/        @NHSISL/digitalinfrastructureteam @NHSISL/digitaldevelopmentteam
+/infrastructure/compute/web_app.tf  @NHSISL/digitalinfrastructureteam @NHSISL/digitaldevelopmentteam
+/pipelines/                         @NHSISL/digitalinfrastructureteam @NHSISL/DigitalDevelopmentTeamAdmins
+/pipelines/app-deploy.yml           @NHSISL/digitalinfrastructureteam @NHSISL/digitaldevelopmentteam
